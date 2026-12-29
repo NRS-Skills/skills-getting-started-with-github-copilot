@@ -6,12 +6,14 @@ document.addEventListener("DOMContentLoaded", () => {
   let activitiesRequestGeneration = 0;
 
   // Function to fetch activities from API
-  async function fetchActivities() {
+  async function fetchActivities(focusAfterRemoval = null) {
     const requestGeneration = ++activitiesRequestGeneration;
     try {
       const response = await fetch("/activities");
       const activities = await response.json();
       if (requestGeneration !== activitiesRequestGeneration) return;
+      const restoreFocus = focusAfterRemoval && focusAfterRemoval.shouldRestore();
+      let focusTarget = null;
 
       // Clear existing activity content before rendering fresh data
       const selectedActivity = activitySelect.value;
@@ -34,6 +36,11 @@ document.addEventListener("DOMContentLoaded", () => {
           <p><strong>Availability:</strong> ${spotsLeft} spots left</p>
         `;
 
+        if (restoreFocus && focusAfterRemoval.name === name) {
+          focusTarget = activityCard.querySelector("h4");
+          focusTarget.tabIndex = -1;
+        }
+
         const participantsSection = document.createElement("div");
         participantsSection.className = "participants-section";
 
@@ -44,7 +51,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const participantsList = document.createElement("ul");
         participantsList.className = "participants-list";
 
-        details.participants.forEach((email) => {
+        details.participants.forEach((email, index) => {
           const participant = document.createElement("li");
 
           const participantEmail = document.createElement("span");
@@ -57,8 +64,16 @@ document.addEventListener("DOMContentLoaded", () => {
           deleteButton.textContent = "\u00D7";
           deleteButton.setAttribute("aria-label", `Unregister ${email} from ${name}`);
           deleteButton.title = "Unregister participant";
+          if (restoreFocus && focusAfterRemoval.name === name &&
+              index === Math.min(focusAfterRemoval.index, details.participants.length - 1)) {
+            focusTarget = deleteButton;
+          }
           deleteButton.addEventListener("click", async () => {
+            const wasFocused = document.activeElement === deleteButton;
             deleteButton.disabled = true;
+            const disabledFocus = document.activeElement;
+            const shouldRestore = () => wasFocused &&
+              (document.activeElement === disabledFocus || document.activeElement === deleteButton);
 
             try {
               const response = await fetch(
@@ -73,11 +88,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
               messageDiv.textContent = result.message;
               messageDiv.className = "success";
-              await fetchActivities();
+              await fetchActivities({ name, index, shouldRestore });
             } catch (error) {
               messageDiv.textContent = error.message;
               messageDiv.className = "error";
               deleteButton.disabled = false;
+              if (shouldRestore() && deleteButton.isConnected) {
+                deleteButton.focus();
+              }
             }
 
             messageDiv.classList.remove("hidden");
@@ -108,9 +126,22 @@ document.addEventListener("DOMContentLoaded", () => {
           activitySelect.value = name;
         }
       });
+      if (restoreFocus) {
+        if (!focusTarget) {
+          focusTarget = document.querySelector("#activities-container h3");
+          focusTarget.tabIndex = -1;
+        }
+        focusTarget.focus();
+      }
     } catch (error) {
       if (requestGeneration !== activitiesRequestGeneration) return;
+      const restoreFocus = focusAfterRemoval && focusAfterRemoval.shouldRestore();
       activitiesList.innerHTML = "<p>Failed to load activities. Please try again later.</p>";
+      if (restoreFocus) {
+        const heading = document.querySelector("#activities-container h3");
+        heading.tabIndex = -1;
+        heading.focus();
+      }
       console.error("Error fetching activities:", error);
     }
   }

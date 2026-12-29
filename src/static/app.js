@@ -14,6 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (requestGeneration !== activitiesRequestGeneration) return;
 
       // Clear existing activity content before rendering fresh data
+      const selectedActivity = activitySelect.value;
       activitiesList.innerHTML = "";
       activitySelect.querySelectorAll("option:not(:first-child)").forEach((option) => {
         option.remove();
@@ -103,6 +104,9 @@ document.addEventListener("DOMContentLoaded", () => {
         option.value = name;
         option.textContent = name;
         activitySelect.appendChild(option);
+        if (name === selectedActivity) {
+          activitySelect.value = name;
+        }
       });
     } catch (error) {
       if (requestGeneration !== activitiesRequestGeneration) return;
